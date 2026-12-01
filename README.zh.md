@@ -94,7 +94,13 @@ journalctl --user -u local.magpie.grok-build-bridge.service -f
 
 **0.4.0 起运行时路径已改名。** 在旧名字下装过的机器，重跑 `setup` 会自动迁移：先停掉并删除旧单元 `local.magpie.cursor-bridge`，把 `~/.config/magpie-cursor-bridge` 与 `~/.local/share/magpie-cursor-bridge` 移到新名字，然后重写 Cursor `argv.json` 里的 CA 路径和桌面项。CA 与 settings journal 一起搬走，所以 Cursor 的证书信任不会失效，`uninstall` 仍能还原你原来的 `settings.json`。
 
-**改名（0.4.0）。** 包名原来是 `magpie-agent-cursor-bridge-linux`。现在安装时会同时删掉旧插件目录和 `~/.config/magpie/plugins/package.json` 里的旧依赖项，否则 `magpie plugin update` 会把老包装回来，出现两个 Cursor Agent。`agent.id`（`cursor-bridge`）、配置目录、服务名都保持不变，原有配置直接沿用。
+**从 `magpie-agent-cursor-bridge-linux` 改名升级。** 两个包注册的是同一个 agent id（`cursor-bridge`），Magpie 只会加载先看到的那个。旧插件还在时，日志会报 `agent id "cursor-bridge" is magpie-agent-cursor-bridge-linux's too`，新插件根本不会被加载——它的 setup 不会跑，迁移也就不会发生。必须先删掉旧插件：
+
+```bash
+magpie plugin rm magpie-agent-cursor-bridge-linux
+```
+
+然后重新打开 Agent 开关（或重启 Magpie），`setup` 才会执行：暂存新 release、停掉旧 supervisor，并清掉残留的旧目录与 `plugins/package.json` 条目。另外，GitHub 会把旧仓库地址重定向到新名字，所以对旧条目执行 `magpie plugin update` 可能把 0.4.0 的代码装进**旧目录名**下——两份同版本插件，依然会在 agent id 上冲突。
 
 **卸载。**
 

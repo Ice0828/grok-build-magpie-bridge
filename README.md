@@ -92,7 +92,13 @@ journalctl --user -u local.magpie.grok-build-bridge.service -f
 
 **Runtime paths were renamed in 0.4.0.** Re-running `setup` on an install made under the old names migrates it: it stops and removes the old `local.magpie.cursor-bridge` unit, moves `~/.config/magpie-cursor-bridge` and `~/.local/share/magpie-cursor-bridge` to the new names, then rewrites the CA path in Cursor's `argv.json` and the desktop entry. The CA and the settings journal move with it, so Cursor trust survives and `uninstall` still restores your original `settings.json`.
 
-**Rename (0.4.0).** The package used to be `magpie-agent-cursor-bridge-linux`. Setup now removes the old plugin directory *and* its entry in `~/.config/magpie/plugins/package.json`, so `magpie plugin update` cannot reinstall it and you do not end up with two Cursor agents. The agent id (`cursor-bridge`), config directory and service name are unchanged, so existing settings carry over.
+**Renaming from `magpie-agent-cursor-bridge-linux`.** Both packages register the same agent id (`cursor-bridge`), and Magpie loads only the first one it sees. While the old plugin is installed it logs `agent id "cursor-bridge" is magpie-agent-cursor-bridge-linux's too` and never loads the new one — so the new plugin's setup, and with it the migration, never runs. Remove the old plugin first:
+
+```bash
+magpie plugin rm magpie-agent-cursor-bridge-linux
+```
+
+Then toggle the agent on again (or restart Magpie) so `setup` runs; it stages the new release, stops the old supervisor, and prunes any leftover legacy directory or `plugins/package.json` entry. Keep in mind that GitHub redirects the old repository to the new name, so `magpie plugin update` on the old entry can install 0.4.0 code *under the old directory name* — two copies of the same version that still collide on the agent id.
 
 **Uninstall.**
 
