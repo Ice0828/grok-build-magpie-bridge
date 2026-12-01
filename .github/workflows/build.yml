@@ -1,4 +1,4 @@
-name: Build and Release Linux Native
+name: Build and Release Native Binaries
 
 on:
   push:
@@ -47,9 +47,73 @@ jobs:
           name: cursor-magpie-bridge-linux-arm64
           path: bin/cursor-magpie-bridge
 
+  build-darwin-arm64:
+    name: macOS arm64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build native engine
+        run: bash scripts/build-native.sh
+        env:
+          CARGO_BUILD_JOBS: 4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursor-magpie-bridge-darwin-arm64
+          path: bin/cursor-magpie-bridge
+
+  build-darwin-x64:
+    name: macOS x64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin
+
+      - name: Build native engine
+        run: bash scripts/build-native.sh
+        env:
+          CARGO_BUILD_JOBS: 4
+          CARGO_BUILD_TARGET: x86_64-apple-darwin
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursor-magpie-bridge-darwin-x64
+          path: bin/cursor-magpie-bridge
+
+  build-windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build native engine
+        shell: pwsh
+        run: ./scripts/build-native.ps1
+        env:
+          CARGO_BUILD_JOBS: 4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cursor-magpie-bridge-windows-x64.exe
+          path: bin/cursor-magpie-bridge.exe
+
   release:
     name: Publish Release Assets
-    needs: [build-linux-x64, build-linux-arm64]
+    needs: [build-linux-x64, build-linux-arm64, build-darwin-arm64, build-darwin-x64, build-windows-x64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -61,21 +125,42 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: cursor-magpie-bridge-linux-x64
-          path: artifacts/x64
+          path: artifacts/linux-x64
 
       - name: Download arm64 artifact
         uses: actions/download-artifact@v4
         with:
           name: cursor-magpie-bridge-linux-arm64
-          path: artifacts/arm64
+          path: artifacts/linux-arm64
+
+      - name: Download darwin-arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cursor-magpie-bridge-darwin-arm64
+          path: artifacts/darwin-arm64
+
+      - name: Download darwin-x64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cursor-magpie-bridge-darwin-x64
+          path: artifacts/darwin-x64
+
+      - name: Download windows-x64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cursor-magpie-bridge-windows-x64.exe
+          path: artifacts/windows-x64
 
       - name: Prepare release files
         run: |
           mkdir -p release-assets
-          cp artifacts/x64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-x64
-          cp artifacts/arm64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-arm64
-          chmod +x release-assets/*
-          cd release-assets && sha256sum cursor-magpie-bridge-linux-* > SHA256SUMS
+          cp artifacts/linux-x64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-x64
+          cp artifacts/linux-arm64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-arm64
+          cp artifacts/darwin-arm64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-darwin-arm64
+          cp artifacts/darwin-x64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-darwin-x64
+          cp artifacts/windows-x64/cursor-magpie-bridge.exe release-assets/cursor-magpie-bridge-windows-x64.exe
+          chmod +x release-assets/cursor-magpie-bridge-linux-* release-assets/cursor-magpie-bridge-darwin-*
+          cd release-assets && sha256sum cursor-magpie-bridge-* > SHA256SUMS
 
       - name: Extract Changelog
         run: |
@@ -114,6 +199,9 @@ jobs:
           files: |
             release-assets/cursor-magpie-bridge-linux-x64
             release-assets/cursor-magpie-bridge-linux-arm64
+            release-assets/cursor-magpie-bridge-darwin-arm64
+            release-assets/cursor-magpie-bridge-darwin-x64
+            release-assets/cursor-magpie-bridge-windows-x64.exe
             release-assets/SHA256SUMS
           draft: false
           prerelease: false
