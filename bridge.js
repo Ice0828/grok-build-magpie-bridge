@@ -11,6 +11,7 @@ import {claim,held,release,owns} from './lib/lock.js';
 import {readWired, nextMagpieGate} from './lib/magpie.js';
 import {shouldRevive} from './lib/watch.js';
 import {listenFixed} from './lib/relay.js';
+import {ensurePreloadScript} from './lib/preload.js';
 
 // Cursor caches the proxy address it read from settings.json, so an engine that
 // takes a fresh port on every restart leaves Cursor dialing a closed one until it
@@ -34,6 +35,13 @@ const features=[
   'instant_hot_activation'
 ];
 const file=name=>path.join(root,name);
+const debugLog=(event,fields={})=>{
+  if(process.env.CURSOR_BRIDGE_DEBUG!=='1') return;
+  try{
+    fs.mkdirSync(root,{recursive:true,mode:0o700});
+    fs.appendFileSync(file('bridge-debug.log'),JSON.stringify({ts:new Date().toISOString(),event,...fields})+'\n');
+  }catch{}
+};
 let lastStatus='',lastWrite=0;
 // status.json also carries a heartbeat. A supervisor that dies without a clean
 // shutdown cannot rewrite the file, so a stale timestamp is the only signal a
@@ -56,6 +64,7 @@ if(command==='status') {
 } else if(command==='supervise') {
   fs.mkdirSync(root,{recursive:true,mode:0o700});
   if(typeof process.umask==='function'){try{process.umask(0o077);}catch{}}
+  ensurePreloadScript(root);
   const lock=file('supervisor.lock');
   // Pid reuse made a crashed supervisor look alive forever; the lock now pins
   // the owner's start time and reclaims itself when that process is gone.
@@ -133,6 +142,7 @@ if(command==='status') {
       engine.once('exit',(code,signal)=>{clearTimeout(timer);reject(new Error(`bridge engine exited before ready (${signal||code})`));});
     });
     await publishProxy(ready.proxy);
+    debugLog('engine_ready',{proxy:publicProxy(),backend:ready.backend,pid:child.pid});
     // A fresh address has to reach Cursor, which caches the value it read.
     allowCursorRestart();
     ensureCursorReadsNewProxy(true);
@@ -299,6 +309,7 @@ if(command==='status') {
           }
         }
       } catch(e) {
+        debugLog('loop_error',{reason:e?.message||String(e)});
         try {await stop();} catch { /* keep journal for recovery after malformed settings are fixed */ }
         status('error',{reason:e.message},{force:true});
       }

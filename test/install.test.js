@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-import {paths,verifyPackage,initializeCertificate,stage,activate,plistText,systemdUnitText,label} from '../lib/install.js';
+import {paths,verifyPackage,initializeCertificate,stage,activate,plistText,systemdUnitText,label,migrateLegacyPlugin} from '../lib/install.js';
 
 const isWin = process.platform === 'win32';
 const isLinux = process.platform === 'linux';
@@ -200,4 +200,24 @@ test('GitHub installation supports a dependency hoisted by Magpie Bun',t=>{
  const runtime=path.join(home,'runtime');fs.writeFileSync(runtime,'test');
  const release=stage(plugin,paths(home),version,runtime);
  assert.ok(fs.existsSync(path.join(release,'node_modules/jsonc-parser/package.json')));
+});
+
+test('migrateLegacyPlugin removes old plugin names before new registration', t => {
+ const home = temp(t);
+ const configHome = path.join(home, '.config');
+ const legacyDir = path.join(configHome, 'magpie/plugins/node_modules/magpie-agent-cursor-bridge-linux');
+ const currentDir = path.join(configHome, 'magpie/plugins/node_modules/grok-build-magpie-bridge');
+ fs.mkdirSync(legacyDir, { recursive: true });
+ fs.mkdirSync(currentDir, { recursive: true });
+ const calls = [];
+ const exec = (cmd, args) => { calls.push([cmd, args]); return { status: 0 }; };
+ const migrated = migrateLegacyPlugin(
+   { home },
+   { name: 'grok-build-magpie-bridge' },
+   { magpie: '/usr/bin/magpie', exec, configHome }
+ );
+ assert.deepEqual(migrated, ['magpie-agent-cursor-bridge-linux']);
+ assert.equal(fs.existsSync(legacyDir), false);
+ assert.equal(fs.existsSync(currentDir), true);
+ assert.deepEqual(calls, [['/usr/bin/magpie', ['plugin', 'rm', 'magpie-agent-cursor-bridge-linux']]]);
 });

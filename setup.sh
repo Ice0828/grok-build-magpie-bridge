@@ -40,6 +40,10 @@ case "$COMMAND" in
   status)
     "$RUNTIME" "$PACKAGE_DIR/install.js" status
     ;;
+  doctor)
+    shift
+    "$RUNTIME" "$PACKAGE_DIR/install.js" doctor "$@"
+    ;;
   uninstall|remove)
     echo "==> Uninstalling cursor-magpie-bridge-linux..."
     "$RUNTIME" "$PACKAGE_DIR/install.js" uninstall
@@ -57,7 +61,7 @@ case "$COMMAND" in
     journalctl --user -u "$SERVICE_UNIT" -f
     ;;
   *)
-    echo "Usage: $0 [setup|dev|status|start|stop|restart|logs|uninstall]"
+    echo "Usage: $0 [setup|dev|status|doctor|start|stop|restart|logs|uninstall]"
     exit 1
     ;;
 esac

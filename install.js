@@ -4,8 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {atomic,restoreProxy} from './lib/settings.js';
-import {paths,run,verifyPackage,initializeCertificate,stage,activate,stopJob,label,pruneReleases} from './lib/install.js';
+import {paths,run,verifyPackage,initializeCertificate,stage,activate,stopJob,label,pruneReleases,migrateLegacyPlugin} from './lib/install.js';
 import {ensureBinary} from './lib/download.js';
+import {uninstallDesktopIntegration} from './lib/desktop.js';
+import {collectDiagnostics,formatDoctorReport} from './lib/doctor.js';
 const source=path.dirname(fileURLToPath(import.meta.url));
 const manifest=JSON.parse(fs.readFileSync(path.join(source,'package.json'),'utf8'));
 const command=process.argv[2]||'setup';
@@ -28,6 +30,9 @@ function pathed(base) {
     // Keep systemdUnit inside the rooted tree for isolated test installs.
     systemdUnit: base.systemdUnit
       ? path.join(rooted, 'systemd', `${label}.service`)
+      : null,
+    applicationsDir: base.applicationsDir
+      ? path.join(rooted, 'applications')
       : null
   };
 }
@@ -66,11 +71,15 @@ function findMagpie() {
 
 try {
   if(command==='--help'||command==='-h') {
-    console.log('Usage: node install.js [setup|status|uninstall|--version]\nsetup: install/update the paired plugin and service.');
+    console.log('Usage: node install.js [setup|status|doctor|uninstall|--version]\nsetup: install/update the paired plugin and service.');
   } else if(command==='--version') {
     console.log(manifest.version);
   } else if(command==='status') {
     console.log(fs.existsSync(path.join(p.root,'status.json'))?fs.readFileSync(path.join(p.root,'status.json'),'utf8'):'未安装或尚未运行');
+  } else if(command==='doctor') {
+    const diag = await collectDiagnostics({ p, source });
+    if (process.argv.includes('--json')) console.log(JSON.stringify(diag, null, 2));
+    else console.log(formatDoctorReport(diag));
   } else {
     if(!['setup','uninstall'].includes(command)) throw new Error('未知命令；使用 --help 查看用法');
     const isSupported = (process.platform === 'darwin' && (process.arch === 'arm64' || process.arch === 'x64'))
@@ -99,6 +108,7 @@ try {
           try { fs.unlinkSync(p.systemdUnit); } catch {}
           run('systemctl', ['--user', 'daemon-reload'], {optional:true});
         }
+        uninstallDesktopIntegration(p, { exec: run });
         try { fs.rmSync(path.join(p.target, 'releases'), { recursive: true, force: true }); } catch {}
         const localBin = path.join(source, 'bin/cursor-magpie-bridge');
         if (fs.existsSync(localBin)) {
@@ -113,6 +123,7 @@ try {
         initializeCertificate(enginePath, p);
         const release=stage(source,p,manifest.version,process.execPath);
         const configHome=process.env.XDG_CONFIG_HOME||path.join(p.home,'.config');
+        migrateLegacyPlugin(p, manifest, { magpie, configHome });
         const packagePath=path.join(configHome,'magpie/plugins/node_modules',manifest.name);
         const desktopPlugins=path.join(p.home,'Desktop/data/plugins/node_modules',manifest.name);
         let registered=false;
