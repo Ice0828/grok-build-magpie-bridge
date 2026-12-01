@@ -207,8 +207,16 @@ test('migrateLegacyPlugin removes old plugin names before new registration', t =
  const configHome = path.join(home, '.config');
  const legacyDir = path.join(configHome, 'magpie/plugins/node_modules/magpie-agent-cursor-bridge-linux');
  const currentDir = path.join(configHome, 'magpie/plugins/node_modules/grok-build-magpie-bridge');
+ const pluginsManifest = path.join(configHome, 'magpie/plugins/package.json');
  fs.mkdirSync(legacyDir, { recursive: true });
  fs.mkdirSync(currentDir, { recursive: true });
+ fs.writeFileSync(pluginsManifest, JSON.stringify({
+   name: 'magpie-plugins',
+   dependencies: {
+     'magpie-agent-cursor-bridge-linux': 'github:Ice0828/magpie-agent-cursor-bridge-linux',
+     'grok-build-magpie-bridge': 'github:Ice0828/grok-build-magpie-bridge'
+   }
+ }, null, 2) + '\n');
  const calls = [];
  const exec = (cmd, args) => { calls.push([cmd, args]); return { status: 0 }; };
  const migrated = migrateLegacyPlugin(
@@ -219,5 +227,24 @@ test('migrateLegacyPlugin removes old plugin names before new registration', t =
  assert.deepEqual(migrated, ['magpie-agent-cursor-bridge-linux']);
  assert.equal(fs.existsSync(legacyDir), false);
  assert.equal(fs.existsSync(currentDir), true);
+ const deps = JSON.parse(fs.readFileSync(pluginsManifest, 'utf8')).dependencies;
+ assert.equal('magpie-agent-cursor-bridge-linux' in deps, false);
+ assert.equal(deps['grok-build-magpie-bridge'], 'github:Ice0828/grok-build-magpie-bridge');
  assert.deepEqual(calls, [['/usr/bin/magpie', ['plugin', 'rm', 'magpie-agent-cursor-bridge-linux']]]);
+});
+
+test('migrateLegacyPlugin prunes the dependency even without a magpie binary', t => {
+ const home = temp(t);
+ const configHome = path.join(home, '.config');
+ const pluginsDir = path.join(configHome, 'magpie/plugins');
+ const pluginsManifest = path.join(pluginsDir, 'package.json');
+ fs.mkdirSync(pluginsDir, { recursive: true });
+ fs.writeFileSync(pluginsManifest, JSON.stringify({
+   name: 'magpie-plugins',
+   dependencies: {'magpie-agent-cursor-bridge': 'github:Ice0828/magpie-agent-cursor-bridge'}
+ }, null, 2) + '\n');
+ const migrated = migrateLegacyPlugin({ home }, { name: 'grok-build-magpie-bridge' }, { configHome });
+ assert.deepEqual(migrated, ['magpie-agent-cursor-bridge']);
+ const deps = JSON.parse(fs.readFileSync(pluginsManifest, 'utf8')).dependencies;
+ assert.deepEqual(deps, {});
 });

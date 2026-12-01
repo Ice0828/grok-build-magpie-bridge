@@ -69,6 +69,19 @@ node -e '
   fs.writeFileSync(p, JSON.stringify(data, null, 2) + "\n");
 ' "$TARGET_VERSION"
 
+# 3b. Keep npm-shrinkwrap.json in step. `npm version` only rewrites
+# package-lock.json, so a published shrinkwrap silently drifts without this.
+if [ -f "npm-shrinkwrap.json" ]; then
+  printf "==> Updating npm-shrinkwrap.json version to %s...\n" "$TARGET_VERSION"
+  node -e '
+    const fs = require("fs");
+    const p = "npm-shrinkwrap.json";
+    const data = JSON.parse(fs.readFileSync(p, "utf8"));
+    data.version = process.argv[1];
+    fs.writeFileSync(p, JSON.stringify(data, null, 2) + "\n");
+  ' "$TARGET_VERSION"
+fi
+
 # 4. Update integrity.json version if present
 if [ -f "integrity.json" ]; then
   printf "==> Updating integrity.json version to %s...\n" "$TARGET_VERSION"
@@ -150,14 +163,28 @@ fi
 printf "==> Running test suite...\n"
 if ! npm test; then
   printf "Error: Test suite failed! Reverting modified files...\n" >&2
-  git checkout -- package.json integrity.json CHANGELOG.md
+  git checkout -- .
   exit 1
 fi
 
 # 7. Git commit and tag
 printf "==> Creating release commit and tag %s...\n" "$TAG_NAME"
-git add package.json integrity.json CHANGELOG.md
-git commit -m "chore(release): bump version to $TARGET_VERSION"
+# The tree was clean before this script touched it, so every tracked change is
+# ours. Enumerating filenames is what let npm-shrinkwrap.json drift for two
+# releases.
+# A version that is already committed (the usual case after a manual bump)
+# leaves nothing to commit; tagging the existing HEAD is still the right move.
+if [ -n "$(git status --porcelain)" ]; then
+  git add -u
+  git commit -m "chore(release): bump version to $TARGET_VERSION"
+else
+  CURRENT_VERSION="$(node -p 'require("./package.json").version')"
+  if [ "$CURRENT_VERSION" != "$TARGET_VERSION" ]; then
+    printf "Error: package.json is at %s, expected %s, and there is nothing to commit.\n" "$CURRENT_VERSION" "$TARGET_VERSION" >&2
+    exit 1
+  fi
+  printf "==> Version %s is already committed, tagging current HEAD.\n" "$TARGET_VERSION"
+fi
 git tag -a "$TAG_NAME" -m "Release $TAG_NAME"
 
 printf "==> Release %s prepared successfully!\n" "$TAG_NAME"

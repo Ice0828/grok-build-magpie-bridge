@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- macOS (arm64/x64) and Windows (x64) native build matrix, release assets and `SHA256SUMS`
+- Windows arm64 build (optional `windows-11-arm` job) with an `engine_win32_arm64` checksum key; x64 binaries still run there under emulation
+- Windows `setup.cmd` / `setup.ps1` entry points and `cursor-launch.vbs` launcher (experimental, not yet verified on hardware)
+- macOS `~/Applications/Grok Build (Magpie Bridge).app` launcher with LaunchAgent lifecycle (experimental, not yet verified on hardware)
+- `doctor` read-only diagnostics (`./setup.sh doctor`, `node install.js doctor --json`) covering port, supervisor, settings, CA, desktop entry, preload and `grok-agents` environment
+- `CURSOR_BRIDGE_DEBUG=1` structured `bridge-debug.log` events
+
+### Changed
+- Renamed the package, repository, runtime directories, service unit, launchd label, Windows startup entry and native binary to `grok-build-magpie-bridge`
+- Release assets are named `grok-build-magpie-bridge-<platform>-<arch>`
+- `setup` migrates an install made under the old names in place: stops and removes the old unit, moves the config root and the release root, and keeps the CA and journals so Cursor certificate trust and `settings.json` restore keep working
+- `package.json` now declares `linux`, `darwin` and `win32` instead of Linux only
+
+### Unchanged on purpose
+- `agent.id` (`cursor-bridge`), `CURSOR_BRIDGE_*` variables and the `cursor-launch` wrapper name, which existing Magpie state and desktop entries refer to
+
+### Fixed
+- remove legacy plugin registrations (`magpie-agent-cursor-bridge-linux`) during setup so Magpie does not load duplicate agents
+- resolve the platform-specific engine checksum key instead of pinning macOS to arm64
+- support the Grok Build / Molten agent window through the scoped `daemon-proxy-preload.cjs` hook
+
 ## 0.3.2
 
 ### Added
