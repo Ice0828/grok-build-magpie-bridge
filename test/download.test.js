@@ -12,6 +12,8 @@ import {
 } from '../lib/download.js';
 
 const source = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const enginePath = path.join(source, process.platform === 'win32' ? 'bin/grok-build-magpie-bridge.exe' : 'bin/grok-build-magpie-bridge');
+const engineTest = fs.existsSync(enginePath) ? test : test.skip;
 
 test('getPlatformBinaryInfo reports valid platform and asset structure', () => {
   const info = getPlatformBinaryInfo();
@@ -50,7 +52,7 @@ test('fetchReleaseSha256 parses remote SHA256SUMS accurately', async (t) => {
   assert.equal(hash, 'b5a33cbfcb17d3846b432cad52b93714b40ffe0a1063f28c29d0c5bde7be4b21');
 });
 
-test('ensureBinary reuses existing valid binary without network calls', async () => {
+engineTest('ensureBinary reuses existing valid binary without network calls', async () => {
   const logs = [];
   const target = await ensureBinary(source, { log: (msg) => logs.push(msg) });
   assert.ok(fs.existsSync(target));

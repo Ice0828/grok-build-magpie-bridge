@@ -21,6 +21,13 @@ jobs:
         env:
           CARGO_BUILD_JOBS: 4
 
+      # The full suite needs the engine that was just built; the standalone Test
+      # workflow skips those cases on a fresh checkout.
+      - name: Run test suite
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
