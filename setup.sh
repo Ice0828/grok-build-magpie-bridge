@@ -26,15 +26,15 @@ find_runtime() {
 
 RUNTIME="$(find_runtime)"
 
-SERVICE_UNIT="local.magpie.cursor-bridge"
+SERVICE_UNIT="local.magpie.grok-build-bridge"
 
 case "$COMMAND" in
   setup|install)
-    echo "==> Setting up cursor-magpie-bridge-linux..."
+    echo "==> Setting up grok-build-magpie-bridge..."
     "$RUNTIME" "$PACKAGE_DIR/install.js" setup
     ;;
   dev)
-    echo "==> Setting up cursor-magpie-bridge-linux in DEV mode (local binary preferred)..."
+    echo "==> Setting up grok-build-magpie-bridge in DEV mode (local binary preferred)..."
     CURSOR_BRIDGE_LOCAL_BIN=1 "$RUNTIME" "$PACKAGE_DIR/install.js" setup
     ;;
   status)
@@ -45,7 +45,7 @@ case "$COMMAND" in
     "$RUNTIME" "$PACKAGE_DIR/install.js" doctor "$@"
     ;;
   uninstall|remove)
-    echo "==> Uninstalling cursor-magpie-bridge-linux..."
+    echo "==> Uninstalling grok-build-magpie-bridge..."
     "$RUNTIME" "$PACKAGE_DIR/install.js" uninstall
     ;;
   start)

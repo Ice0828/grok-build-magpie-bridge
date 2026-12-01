@@ -2,8 +2,8 @@
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {spawn} from 'node:child_process';import assert from 'node:assert/strict';
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'cursor-bridge-lifecycle-'));const settings=path.join(root,'settings.json');const original='{\n // unchanged settings\n "editor.fontSize":17, "http.proxy":"http://localhost:8888"\n}\n';
-fs.writeFileSync(settings,original);fs.mkdirSync(path.join(root,'data/ca'),{recursive:true});for(const n of ['ca.key','ca.crt'])fs.copyFileSync(path.join(os.homedir(),'.config/magpie-cursor-bridge/data/ca',n),path.join(root,'data/ca',n));
-const c=JSON.parse(fs.readFileSync(path.join(os.homedir(),'.config/magpie-cursor-bridge/connection.json')));
+fs.writeFileSync(settings,original);fs.mkdirSync(path.join(root,'data/ca'),{recursive:true});for(const n of ['ca.key','ca.crt'])fs.copyFileSync(path.join(os.homedir(),'.config/grok-build-magpie-bridge/data/ca',n),path.join(root,'data/ca',n));
+const c=JSON.parse(fs.readFileSync(path.join(os.homedir(),'.config/grok-build-magpie-bridge/connection.json')));
 const config=path.join(root,'connection.json');const write=c=>fs.writeFileSync(config,JSON.stringify(c),{mode:0o600});write({});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));let child;
 const start=()=>{child=spawn(process.execPath,[fileURLToPath(new URL('../bridge.js',import.meta.url)),'supervise'],{env:{...process.env,CURSOR_BRIDGE_ROOT:root,CURSOR_BRIDGE_SETTINGS:settings,CURSOR_BRIDGE_NO_WATCHDOG:'1'},stdio:['ignore','ignore','pipe']});child.stderr.on('data',d=>process.stderr.write(d));};

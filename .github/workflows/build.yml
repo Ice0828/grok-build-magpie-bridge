@@ -24,8 +24,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cursor-magpie-bridge-linux-x64
-          path: bin/cursor-magpie-bridge
+          name: grok-build-magpie-bridge-linux-x64
+          path: bin/grok-build-magpie-bridge
 
   build-linux-arm64:
     name: Linux arm64
@@ -44,8 +44,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cursor-magpie-bridge-linux-arm64
-          path: bin/cursor-magpie-bridge
+          name: grok-build-magpie-bridge-linux-arm64
+          path: bin/grok-build-magpie-bridge
 
   build-darwin-arm64:
     name: macOS arm64
@@ -64,8 +64,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cursor-magpie-bridge-darwin-arm64
-          path: bin/cursor-magpie-bridge
+          name: grok-build-magpie-bridge-darwin-arm64
+          path: bin/grok-build-magpie-bridge
 
   build-darwin-x64:
     name: macOS x64
@@ -87,8 +87,8 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cursor-magpie-bridge-darwin-x64
-          path: bin/cursor-magpie-bridge
+          name: grok-build-magpie-bridge-darwin-x64
+          path: bin/grok-build-magpie-bridge
 
   build-windows-x64:
     name: Windows x64
@@ -108,12 +108,38 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cursor-magpie-bridge-windows-x64.exe
-          path: bin/cursor-magpie-bridge.exe
+          name: grok-build-magpie-bridge-windows-x64.exe
+          path: bin/grok-build-magpie-bridge.exe
+
+  # Windows on ARM runs x64 binaries under emulation, so this build is an
+  # optimisation rather than a requirement. The runner label is newer than the
+  # rest of the matrix, hence continue-on-error: a missing runner must not block
+  # publishing the other five assets.
+  build-windows-arm64:
+    name: Windows arm64
+    runs-on: windows-11-arm
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build native engine
+        shell: pwsh
+        run: ./scripts/build-native.ps1
+        env:
+          CARGO_BUILD_JOBS: 4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: grok-build-magpie-bridge-windows-arm64.exe
+          path: bin/grok-build-magpie-bridge.exe
 
   release:
     name: Publish Release Assets
-    needs: [build-linux-x64, build-linux-arm64, build-darwin-arm64, build-darwin-x64, build-windows-x64]
+    needs: [build-linux-x64, build-linux-arm64, build-darwin-arm64, build-darwin-x64, build-windows-x64, build-windows-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,43 +150,60 @@ jobs:
       - name: Download x64 artifact
         uses: actions/download-artifact@v4
         with:
-          name: cursor-magpie-bridge-linux-x64
+          name: grok-build-magpie-bridge-linux-x64
           path: artifacts/linux-x64
 
       - name: Download arm64 artifact
         uses: actions/download-artifact@v4
         with:
-          name: cursor-magpie-bridge-linux-arm64
+          name: grok-build-magpie-bridge-linux-arm64
           path: artifacts/linux-arm64
 
       - name: Download darwin-arm64 artifact
         uses: actions/download-artifact@v4
         with:
-          name: cursor-magpie-bridge-darwin-arm64
+          name: grok-build-magpie-bridge-darwin-arm64
           path: artifacts/darwin-arm64
 
       - name: Download darwin-x64 artifact
         uses: actions/download-artifact@v4
         with:
-          name: cursor-magpie-bridge-darwin-x64
+          name: grok-build-magpie-bridge-darwin-x64
           path: artifacts/darwin-x64
 
       - name: Download windows-x64 artifact
         uses: actions/download-artifact@v4
         with:
-          name: cursor-magpie-bridge-windows-x64.exe
+          name: grok-build-magpie-bridge-windows-x64.exe
           path: artifacts/windows-x64
+
+      - name: Download windows-arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: grok-build-magpie-bridge-windows-arm64.exe
+          path: artifacts/windows-arm64
+        continue-on-error: true
 
       - name: Prepare release files
         run: |
+          set -euo pipefail
           mkdir -p release-assets
-          cp artifacts/linux-x64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-x64
-          cp artifacts/linux-arm64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-linux-arm64
-          cp artifacts/darwin-arm64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-darwin-arm64
-          cp artifacts/darwin-x64/cursor-magpie-bridge release-assets/cursor-magpie-bridge-darwin-x64
-          cp artifacts/windows-x64/cursor-magpie-bridge.exe release-assets/cursor-magpie-bridge-windows-x64.exe
-          chmod +x release-assets/cursor-magpie-bridge-linux-* release-assets/cursor-magpie-bridge-darwin-*
-          cd release-assets && sha256sum cursor-magpie-bridge-* > SHA256SUMS
+          copy_asset() {
+            src="$1"; dest="$2"
+            if [ -f "$src" ]; then
+              cp "$src" "release-assets/$dest"
+            else
+              echo "skipping $dest: artifact not built"
+            fi
+          }
+          copy_asset artifacts/linux-x64/grok-build-magpie-bridge grok-build-magpie-bridge-linux-x64
+          copy_asset artifacts/linux-arm64/grok-build-magpie-bridge grok-build-magpie-bridge-linux-arm64
+          copy_asset artifacts/darwin-arm64/grok-build-magpie-bridge grok-build-magpie-bridge-darwin-arm64
+          copy_asset artifacts/darwin-x64/grok-build-magpie-bridge grok-build-magpie-bridge-darwin-x64
+          copy_asset artifacts/windows-x64/grok-build-magpie-bridge.exe grok-build-magpie-bridge-windows-x64.exe
+          copy_asset artifacts/windows-arm64/grok-build-magpie-bridge.exe grok-build-magpie-bridge-windows-arm64.exe
+          chmod +x release-assets/grok-build-magpie-bridge-linux-* release-assets/grok-build-magpie-bridge-darwin-* 2>/dev/null || true
+          cd release-assets && sha256sum grok-build-magpie-bridge-* > SHA256SUMS
 
       - name: Extract Changelog
         run: |
@@ -196,13 +239,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: release-notes.md
-          files: |
-            release-assets/cursor-magpie-bridge-linux-x64
-            release-assets/cursor-magpie-bridge-linux-arm64
-            release-assets/cursor-magpie-bridge-darwin-arm64
-            release-assets/cursor-magpie-bridge-darwin-x64
-            release-assets/cursor-magpie-bridge-windows-x64.exe
-            release-assets/SHA256SUMS
+          # A glob, not a literal list: the Windows arm64 asset is optional and
+          # listing a file that was never built fails the whole upload.
+          files: release-assets/*
           draft: false
           prerelease: false
           generate_release_notes: true

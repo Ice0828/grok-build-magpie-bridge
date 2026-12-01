@@ -40,7 +40,7 @@
 ┌──────────────────────────▼──────────────────────────────────┐
 │ 后台守护进程（bridge.js / systemd --user）                   │
 │  ├─ 每 15 秒热同步 Magpie 模型列表 → effective.json          │
-│  ├─ 管理生命周期，拉起原生无头引擎 cursor-magpie-bridge       │
+│  ├─ 管理生命周期，拉起原生无头引擎 grok-build-magpie-bridge  │
 │  └─ 备份与还原 Cursor 代理设置（settings-journal.json）      │
 └──────────────────────────┬──────────────────────────────────┘
                            │ 进程派生
@@ -70,7 +70,7 @@
 ### 2. 极简 GUI 全自动安装（推荐，零终端命令）
 1. **安装插件**：打开 Magpie 客户端 → 进入 **Plugins / 插件管理** → 填入 GitHub 仓库地址并点击安装：
    ```text
-   github:Ice0828/magpie-agent-cursor-bridge-linux
+   github:Ice0828/grok-build-magpie-bridge
    ```
 2. **启用桥接**：
    - 打开 Magpie 的 **Agents** 页面，找到 **Cursor · Magpie Bridge**，**打开开关**并选择所需模型；
@@ -103,36 +103,42 @@
 | :--- | :--- |
 | `./setup.sh setup` | 安装服务、初始化本地 CA 证书并启动 |
 | `./setup.sh status` | 查看桥接运行状态、当前模型及代理端口 |
+| `./setup.sh doctor` | 只读诊断桥接连通性、CA 证书与 Molten 注入状态（支持 `--json`） |
 | `./setup.sh start` | 启动 `systemd --user` 用户级后台守护服务 |
 | `./setup.sh stop` | 停止后台守护服务 |
 | `./setup.sh restart` | 重启后台守护服务 |
 | `./setup.sh logs` | 实时查看 `journalctl` 服务运行日志 |
-| `./setup.sh uninstall` | 卸载 systemd 服务并清理证书信任 |
+| `./setup.sh uninstall` | 卸载服务、还原桌面启动器并清理运行缓存 |
+
+> **平台支持说明**：
+> - **Linux (`x64` / `arm64`)**：全功能支持（IDE 侧栏、Composer 与新版 Grok Build / Molten 独立 Agent 窗口，通过用户态 `.desktop` 启动器与 `daemon-proxy-preload.cjs` 自动接入）。
+> - **macOS (`arm64` / `x64`) 与 Windows (`x64`)**：支持 IDE 侧栏与 Composer；针对 Molten 新窗口提供实验性启动器（macOS 生成 `~/Applications/Grok Build (Magpie Bridge).app`，Windows 提供 `cursor-launch.vbs` 及 `setup.cmd` / `setup.ps1`）。
 
 亦可直接使用 Linux 标准 `systemd` 工具链统一审计与管理：
 ```bash
 # 查看桥接服务状态
-systemctl --user status local.magpie.cursor-bridge.service
+systemctl --user status local.magpie.grok-build-bridge.service
 
 # 实时跟踪日志
-journalctl --user -u local.magpie.cursor-bridge.service -f
+journalctl --user -u local.magpie.grok-build-bridge.service -f
 
 # 重启或停止服务
-systemctl --user restart local.magpie.cursor-bridge.service
-systemctl --user stop local.magpie.cursor-bridge.service
+systemctl --user restart local.magpie.grok-build-bridge.service
+systemctl --user stop local.magpie.grok-build-bridge.service
 ```
 
 ---
 
 ## 五、 环境变量配置
 
-在启动前或在 `~/.config/systemd/user/cursor-magpie-bridge.service` 中可通过环境变量调整行为：
+在启动前或在 `~/.config/systemd/user/grok-build-magpie-bridge.service` 中可通过环境变量调整行为：
 
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `CURSOR_BRIDGE_RUN_MODE` | `lite` | `lite` 为轻量内存库模式（In-Memory SQLite，零磁盘占用）；设置为 `default` 会在 `data/bridge.db` 落盘持久化。 |
 | `CURSOR_BRIDGE_SUBAGENT_MODE` | `async` | `async` 为支持 Multitask 后台子任务并唤醒父 Agent；若设为 `sync` 则强制所有子任务同步阻塞执行。 |
 | `CURSOR_BRIDGE_PROXY_PORT` | 随机可用端口 | 指定固定回环代理端口，避免重启服务更换端口。 |
+| `CURSOR_BRIDGE_DEBUG` | 未设置 | 设为 `1` 时记录脱敏后的结构化桥接与 preload 调试日志（`bridge-debug.log`）。 |
 
 ---
 
@@ -144,7 +150,7 @@ systemctl --user stop local.magpie.cursor-bridge.service
 # 运行构建脚本（拉取上游固定 baseline，打入 patch 并调用 cargo 编译 release）
 ./scripts/build-native.sh
 ```
-编译成功后，产物将自动部署到 `bin/cursor-magpie-bridge`，并自动刷新 [integrity.json](integrity.json) 的 SHA-256 校验摘要。
+编译成功后，产物将自动部署到 `bin/grok-build-magpie-bridge`，并自动刷新 [integrity.json](integrity.json) 的 SHA-256 校验摘要。
 
 运行测试套件：
 ```bash

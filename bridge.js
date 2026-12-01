@@ -12,6 +12,7 @@ import {readWired, nextMagpieGate} from './lib/magpie.js';
 import {shouldRevive} from './lib/watch.js';
 import {listenFixed} from './lib/relay.js';
 import {ensurePreloadScript} from './lib/preload.js';
+import {binaryName,rootDir} from './lib/paths.js';
 
 // Cursor caches the proxy address it read from settings.json, so an engine that
 // takes a fresh port on every restart leaves Cursor dialing a closed one until it
@@ -21,14 +22,14 @@ const relayPort=Number(process.env.CURSOR_BRIDGE_RELAY_PORT)||52407;
 
 const packageDir=path.dirname(fileURLToPath(import.meta.url));
 const version=JSON.parse(fs.readFileSync(path.join(packageDir,'package.json'),'utf8')).version;
-const root=process.env.CURSOR_BRIDGE_ROOT||path.join(os.homedir(),'.config/magpie-cursor-bridge');
+const root=rootDir(os.homedir());
 const defaultSettings=process.platform==='win32'
   ? path.join(process.env.APPDATA||path.join(os.homedir(),'AppData/Roaming'),'Cursor/User/settings.json')
   : process.platform==='linux'
     ? path.join(os.homedir(),'.config/Cursor/User/settings.json')
     : path.join(os.homedir(),'Library/Application Support/Cursor/User/settings.json');
 const settings=process.env.CURSOR_BRIDGE_SETTINGS||defaultSettings;
-const engineBinary=path.join(packageDir,'bin',process.platform==='win32'?'cursor-magpie-bridge.exe':'cursor-magpie-bridge');
+const engineBinary=path.join(packageDir,'bin',binaryName());
 const features=[
   'supports_smart_mode_classifier',
   'bidi_append_binary_encoding',

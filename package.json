@@ -1,16 +1,16 @@
 {
-  "name": "magpie-agent-cursor-bridge-linux",
+  "name": "grok-build-magpie-bridge",
   "version": "0.3.2",
   "type": "module",
-  "description": "Cursor protocol bridge backed by Magpie for Linux (systemd-managed, in-memory SQLite, multitask subagents)",
+  "description": "Grok Build (Cursor) protocol bridge backed by Magpie (in-memory SQLite, multitask subagents; full Molten support on Linux, experimental on Windows/macOS)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ice0828/magpie-agent-cursor-bridge-linux.git"
+    "url": "git+https://github.com/Ice0828/grok-build-magpie-bridge.git"
   },
-  "homepage": "https://github.com/Ice0828/magpie-agent-cursor-bridge-linux#readme",
+  "homepage": "https://github.com/Ice0828/grok-build-magpie-bridge#readme",
   "bugs": {
-    "url": "https://github.com/Ice0828/magpie-agent-cursor-bridge-linux/issues"
+    "url": "https://github.com/Ice0828/grok-build-magpie-bridge/issues"
   },
   "magpie": {
     "agent": "./agent.js",
@@ -19,6 +19,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "status": "node install.js status",
+    "doctor": "node install.js doctor",
     "setup": "node install.js setup",
     "uninstall": "node install.js uninstall",
     "release": "sh scripts/release.sh"
@@ -27,7 +28,9 @@
     "jsonc-parser": "3.3.1"
   },
   "os": [
-    "linux"
+    "linux",
+    "darwin",
+    "win32"
   ],
   "cpu": [
     "arm64",
@@ -38,6 +41,8 @@
     "bridge.js",
     "install.js",
     "setup.sh",
+    "setup.cmd",
+    "setup.ps1",
     "lib",
     "bin",
     "icon.svg",

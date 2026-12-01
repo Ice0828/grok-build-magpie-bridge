@@ -18,17 +18,17 @@ test('getPlatformBinaryInfo reports valid platform and asset structure', () => {
   assert.equal(typeof info.binName, 'string');
   assert.equal(typeof info.assetName, 'string');
   assert.equal(typeof info.platformKey, 'string');
-  assert.match(info.assetName, /cursor-magpie-bridge/);
+  assert.match(info.assetName, /grok-build-magpie-bridge/);
   if (process.platform === 'linux') {
     assert.match(info.assetName, /linux/);
-    assert.equal(info.binName, 'cursor-magpie-bridge');
+    assert.equal(info.binName, 'grok-build-magpie-bridge');
   }
 });
 
 test('getCandidateUrls includes GitHub release URL and fast mirrors', () => {
-  const urls = getCandidateUrls('0.3.1', 'cursor-magpie-bridge-linux-x64');
+  const urls = getCandidateUrls('0.3.1', 'grok-build-magpie-bridge-linux-x64');
   assert.ok(urls.length >= 3);
-  assert.ok(urls[0].includes('github.com/Ice0828/magpie-agent-cursor-bridge-linux/releases/download/v0.3.1'));
+  assert.ok(urls[0].includes('github.com/Ice0828/grok-build-magpie-bridge/releases/download/v0.3.1'));
   assert.ok(urls.some(u => u.includes('ghfast.top')));
   assert.ok(urls.some(u => u.includes('ghproxy.net')));
 });
@@ -39,8 +39,14 @@ test('computeSha256 calculates accurate digest for existing files', () => {
   assert.match(digest, /^[a-f0-9]{64}$/);
 });
 
-test('fetchReleaseSha256 parses remote SHA256SUMS accurately', async () => {
-  const hash = await fetchReleaseSha256('0.3.1', 'cursor-magpie-bridge-linux-x64');
+test('fetchReleaseSha256 parses remote SHA256SUMS accurately', async (t) => {
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; });
+  globalThis.fetch = async () => new Response(
+    'b5a33cbfcb17d3846b432cad52b93714b40ffe0a1063f28c29d0c5bde7be4b21  grok-build-magpie-bridge-linux-x64\n',
+    { status: 200 }
+  );
+  const hash = await fetchReleaseSha256('0.3.1', 'grok-build-magpie-bridge-linux-x64');
   assert.equal(hash, 'b5a33cbfcb17d3846b432cad52b93714b40ffe0a1063f28c29d0c5bde7be4b21');
 });
 

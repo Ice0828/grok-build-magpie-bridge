@@ -15,7 +15,7 @@ const source=fileURLToPath(new URL('..',import.meta.url));
 // Read from the manifest instead of repeating the number: a release bump used to
 // break these tests, so nobody bumped it and installed machines never upgraded.
 const version=JSON.parse(fs.readFileSync(path.join(source,'package.json'),'utf8')).version;
-const binName = isWin ? 'bin/cursor-magpie-bridge.exe' : 'bin/cursor-magpie-bridge';
+const binName = isWin ? 'bin/grok-build-magpie-bridge.exe' : 'bin/grok-build-magpie-bridge';
 const engine=path.join(source,binName);
 const temp=t=>{
   const base=workingTemp();

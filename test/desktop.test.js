@@ -30,10 +30,10 @@ test('rewriteDesktopEntry replaces Exec= target and preserves args', () => {
     'Exec="/opt/Cursor App/cursor" --new-window %F',
     ''
   ].join('\n');
-  const { content, originalExec } = rewriteDesktopEntry(sample, '/home/u/.local/share/magpie-cursor-bridge/bin/cursor-launch');
+  const { content, originalExec } = rewriteDesktopEntry(sample, '/home/u/.local/share/grok-build-magpie-bridge/bin/cursor-launch');
   assert.equal(originalExec, '/usr/share/cursor/cursor');
-  assert.ok(content.includes('Exec=/home/u/.local/share/magpie-cursor-bridge/bin/cursor-launch %F'));
-  assert.ok(content.includes('Exec=/home/u/.local/share/magpie-cursor-bridge/bin/cursor-launch --new-window %F'));
+  assert.ok(content.includes('Exec=/home/u/.local/share/grok-build-magpie-bridge/bin/cursor-launch %F'));
+  assert.ok(content.includes('Exec=/home/u/.local/share/grok-build-magpie-bridge/bin/cursor-launch --new-window %F'));
   assert.ok(content.includes(DESKTOP_MARKER));
 });
 
@@ -142,4 +142,50 @@ test('installDesktopIntegration and uninstallDesktopIntegration support darwin a
   assert.ok(fs.readFileSync(winRes.launcherPath, 'utf8').includes('NODE_USE_ENV_PROXY'));
   uninstallDesktopIntegration(p, { platform: 'win32' });
   assert.equal(fs.existsSync(winRes.launcherPath), false);
+});
+
+test('a desktop entry written under the pre-rename marker still counts as managed', (t) => {
+  const base = makeTempDir(t);
+  const sysApps = path.join(base, 'sys-apps');
+  const userApps = path.join(base, 'user-apps');
+  const root = path.join(base, 'root');
+  const target = path.join(base, 'target');
+  fs.mkdirSync(sysApps, { recursive: true });
+  fs.mkdirSync(userApps, { recursive: true });
+  fs.writeFileSync(path.join(sysApps, 'cursor.desktop'), '[Desktop Entry]\nExec=/usr/share/cursor/cursor %F\n');
+
+  const p = { home: base, root, target, applicationsDir: userApps };
+  installDesktopIntegration(p, { systemAppsDir: sysApps });
+  // Rewrite the entry the way the previous release did: old launcher path, old marker.
+  fs.writeFileSync(
+    path.join(userApps, 'cursor.desktop'),
+    '[Desktop Entry]\nExec=/old/target/bin/cursor-launch %F\n# managed-by: magpie-cursor-bridge\n'
+  );
+
+  uninstallDesktopIntegration(p);
+  assert.equal(
+    fs.existsSync(path.join(userApps, 'cursor.desktop')),
+    false,
+    'an uninstall must remove the entry, not restore it as if the user had written it'
+  );
+});
+
+test('a pre-rename launcher is never adopted as the Cursor executable', (t) => {
+  const base = makeTempDir(t);
+  const sysApps = path.join(base, 'sys-apps');
+  const userApps = path.join(base, 'user-apps');
+  const root = path.join(base, 'root');
+  const target = path.join(base, 'target');
+  const staleLauncher = path.join(base, 'old', 'bin', 'cursor-launch');
+  fs.mkdirSync(sysApps, { recursive: true });
+  fs.mkdirSync(path.dirname(staleLauncher), { recursive: true });
+  fs.writeFileSync(staleLauncher, '#!/bin/sh\n');
+  fs.chmodSync(staleLauncher, 0o755);
+  fs.writeFileSync(path.join(sysApps, 'cursor.desktop'), `[Desktop Entry]\nExec=${staleLauncher} %F\n`);
+
+  const p = { home: base, root, target, applicationsDir: userApps };
+  installDesktopIntegration(p, { systemAppsDir: sysApps });
+  const launcher = fs.readFileSync(path.join(target, 'bin', LAUNCHER_NAME), 'utf8');
+  assert.equal(launcher.includes(`DEFAULT_CURSOR='${staleLauncher}'`), false);
+  assert.ok(launcher.includes("DEFAULT_CURSOR='/usr/share/cursor/cursor'"));
 });

@@ -30,8 +30,10 @@ try {
 
   $BinDir = Join-Path $BridgePackage 'bin'
   New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
+  # The Rust crate still produces cursor-magpie-bridge.exe; only the installed
+  # file name follows the package, so the patch and engine digest stay put.
   $BuiltExe = Join-Path $SourceDir 'target\release\cursor-magpie-bridge.exe'
-  $DestExe = Join-Path $BinDir 'cursor-magpie-bridge.exe'
+  $DestExe = Join-Path $BinDir 'grok-build-magpie-bridge.exe'
   Copy-Item -Path $BuiltExe -Destination $DestExe -Force
 
   $Pkg = Get-Content -Raw (Join-Path $BridgePackage 'package.json') | ConvertFrom-Json
@@ -44,9 +46,10 @@ try {
   }
 
   $Digest = (Get-FileHash -Path $DestExe -Algorithm SHA256).Hash.ToLowerInvariant()
+  $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
   $Existing | Add-Member -NotePropertyName 'version' -NotePropertyValue $Pkg.version -Force
   $Existing | Add-Member -NotePropertyName 'engine_version' -NotePropertyValue $EngineVer -Force
-  $Existing | Add-Member -NotePropertyName 'engine_win32_x64' -NotePropertyValue $Digest -Force
+  $Existing | Add-Member -NotePropertyName "engine_win32_$Arch" -NotePropertyValue $Digest -Force
   $Existing | Add-Member -NotePropertyName 'engine' -NotePropertyValue $Digest -Force
   ($Existing | ConvertTo-Json -Depth 4) + "`n" | Set-Content -Path $IntegrityPath -Encoding UTF8
 } finally {

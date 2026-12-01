@@ -32,7 +32,7 @@ test('the agent module loads with no built-in available at import time', () => {
   const top = text.split('\n').filter(line => /^\s*import\s/.test(line));
   assert.deepEqual(top, [], 'built-ins must load lazily, inside connect()');
   assert.equal(typeof agent.id, 'string');
-  assert.equal(agent.config, '~/.config/magpie-cursor-bridge/connection.json');
+  assert.equal(agent.config, '~/.config/grok-build-magpie-bridge/connection.json');
   assert.equal(agent.format, 'json');
   assert.match(agent.notice, /Toggle on/i);
 });

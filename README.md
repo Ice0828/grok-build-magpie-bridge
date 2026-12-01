@@ -40,7 +40,7 @@ Original upstream (`nodlles`) and community enhanced forks are predominantly gea
 ┌──────────────────────────▼──────────────────────────────────┐
 │ Background Daemon (bridge.js / systemd --user)              │
 │  ├─ Hot-syncs Magpie model catalog every 15s → effective.json│
-│  ├─ Manages lifecycle of headless engine cursor-magpie-bridge│
+│  ├─ Manages lifecycle of the engine grok-build-magpie-bridge│
 │  └─ Backs up & restores Cursor proxy configs                │
 └──────────────────────────┬──────────────────────────────────┘
                            │ Spawns
@@ -71,7 +71,7 @@ Original upstream (`nodlles`) and community enhanced forks are predominantly gea
 1. **Install Plugin**:
    Open Magpie → Go to **Plugins** → Add repository:
    ```text
-   github:Ice0828/magpie-agent-cursor-bridge-linux
+   github:Ice0828/grok-build-magpie-bridge
    ```
    Click **Install** to add the plugin.
 2. **Enable Bridge**:
@@ -103,38 +103,44 @@ For offline environments, headless setups, or developer testing:
 
 | Command | Description |
 | :--- | :--- |
-| `./setup.sh setup` | Installs systemd service, registers local CA cert, and starts the daemon |
+| `./setup.sh setup` | Installs service, registers local CA cert, and starts the daemon |
 | `./setup.sh status` | Checks bridge connectivity, active model, and proxy port |
+| `./setup.sh doctor` | Runs read-only diagnostics (`--json` supported) for bridge, CA, and Molten injection |
 | `./setup.sh start` | Starts the `systemd --user` background service |
 | `./setup.sh stop` | Stops the background service |
 | `./setup.sh restart` | Restarts the background service |
 | `./setup.sh logs` | Tails live service logs via `journalctl` |
-| `./setup.sh uninstall` | Uninstalls the systemd service and unregisters CA certificates |
+| `./setup.sh uninstall` | Uninstalls the service, restores launcher/desktop entries, and cleans up |
+
+> **Platform Support Matrix**:
+> - **Linux (`x64` / `arm64`)**: Full support (IDE sidebar, Composer, and Grok Build / Molten Agent Window via user `.desktop` launcher + `daemon-proxy-preload.cjs`).
+> - **macOS (`arm64` / `x64`) & Windows (`x64`)**: IDE sidebar & Composer supported. Experimental Molten Agent Window launchers (`~/Applications/Grok Build (Magpie Bridge).app` on macOS, `cursor-launch.vbs` + `setup.cmd` / `setup.ps1` on Windows) are provided.
 
 Standard Linux `systemd` tools can also be used directly:
 ```bash
 # Check service status
-systemctl --user status local.magpie.cursor-bridge.service
+systemctl --user status local.magpie.grok-build-bridge.service
 
 # Follow live logs
-journalctl --user -u local.magpie.cursor-bridge.service -f
+journalctl --user -u local.magpie.grok-build-bridge.service -f
 
 # Restart or stop daemon
-systemctl --user restart local.magpie.cursor-bridge.service
-systemctl --user stop local.magpie.cursor-bridge.service
+systemctl --user restart local.magpie.grok-build-bridge.service
+systemctl --user stop local.magpie.grok-build-bridge.service
 ```
 
 ---
 
 ## 5. Environment Variables
 
-Configure behavior in `~/.config/systemd/user/cursor-magpie-bridge.service` or your shell:
+Configure behavior in `~/.config/systemd/user/grok-build-magpie-bridge.service` or your shell:
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `CURSOR_BRIDGE_RUN_MODE` | `lite` | `lite` uses In-Memory SQLite (zero disk footprint); set to `default` to persist database records to `data/bridge.db`. |
 | `CURSOR_BRIDGE_SUBAGENT_MODE` | `async` | `async` enables multitask subagent state machine and parent wakeups; set to `sync` to force sequential execution. |
 | `CURSOR_BRIDGE_PROXY_PORT` | random available port | Pin a fixed loopback proxy port to avoid port changes across restarts. |
+| `CURSOR_BRIDGE_DEBUG` | unset | Set to `1` to emit structured non-sensitive bridge lifecycle logs (`bridge-debug.log`) and preload diagnostics. |
 
 ---
 
@@ -147,7 +153,7 @@ This repository maintains Rust modifications deterministically via [source.patch
 ./scripts/build-native.sh
 ```
 
-Upon successful compilation, the output binary is placed at `bin/cursor-magpie-bridge`, and the SHA-256 hash in [integrity.json](integrity.json) is automatically updated.
+Upon successful compilation, the output binary is placed at `bin/grok-build-magpie-bridge`, and the SHA-256 hash in [integrity.json](integrity.json) is automatically updated.
 
 Run test suite:
 ```bash

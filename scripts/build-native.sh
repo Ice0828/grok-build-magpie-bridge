@@ -37,7 +37,9 @@ fi
 # shellcheck disable=SC2086
 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" cargo build --manifest-path "$bridge_build/source/Cargo.toml" --release --locked $TARGET_FLAG -p cursor-server --bin cursor-magpie-bridge
 mkdir -p "$bridge_package/bin"
-BIN_NAME="cursor-magpie-bridge"
+BIN_NAME="grok-build-magpie-bridge"
+# The Rust crate still produces `cursor-magpie-bridge`; only the installed file
+# name follows the package, so the patch and the engine digest stay unchanged.
 cp "$bridge_build/source/target/$TARGET_DIR/cursor-magpie-bridge" "$bridge_package/bin/${BIN_NAME}.new"
 chmod 755 "$bridge_package/bin/${BIN_NAME}.new"
 if [ "$PLATFORM" = Darwin ]; then
@@ -58,7 +60,7 @@ python3 - "$bridge_package" <<'PY'
 import hashlib,json,os,pathlib,subprocess,sys,platform
 p=pathlib.Path(sys.argv[1])
 v=json.loads((p/'package.json').read_text())['version']
-b=p/'bin/cursor-magpie-bridge'
+b=p/'bin/grok-build-magpie-bridge'
 existing=json.loads((p/'integrity.json').read_text()) if (p/'integrity.json').exists() else {}
 engine_ver=subprocess.check_output([str(b),'--version'],text=True).strip()
 pinned_ver=existing.get('engine_version','0.3.0')

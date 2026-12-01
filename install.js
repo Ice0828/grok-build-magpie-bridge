@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {atomic,restoreProxy} from './lib/settings.js';
-import {paths,run,verifyPackage,initializeCertificate,stage,activate,stopJob,label,pruneReleases,migrateLegacyPlugin} from './lib/install.js';
+import {paths,run,verifyPackage,initializeCertificate,stage,activate,stopJob,label,pruneReleases,migrateLegacyPlugin,migrateLegacyLayout} from './lib/install.js';
 import {ensureBinary} from './lib/download.js';
 import {uninstallDesktopIntegration} from './lib/desktop.js';
+import {binaryName} from './lib/paths.js';
 import {collectDiagnostics,formatDoctorReport} from './lib/doctor.js';
 const source=path.dirname(fileURLToPath(import.meta.url));
 const manifest=JSON.parse(fs.readFileSync(path.join(source,'package.json'),'utf8'));
@@ -33,7 +34,17 @@ function pathed(base) {
       : null,
     applicationsDir: base.applicationsDir
       ? path.join(rooted, 'applications')
-      : null
+      : null,
+    // A rooted install is a throwaway tree: keep the legacy layout inside it so
+    // a test never moves the real ~/.config or ~/.local/share.
+    legacy: {
+      label: base.legacy.label,
+      root: path.join(rooted, 'legacy/config'),
+      target: path.join(rooted, 'legacy/data'),
+      plist: base.legacy.plist ? path.join(rooted, 'legacy', `${base.legacy.label}.plist`) : null,
+      systemdUnit: base.legacy.systemdUnit ? path.join(rooted, 'legacy', `${base.legacy.label}.service`) : null,
+      startupScript: base.legacy.startupScript ? path.join(rooted, 'legacy', `${base.legacy.label}.vbs`) : null
+    }
   };
 }
 
@@ -83,13 +94,22 @@ try {
   } else {
     if(!['setup','uninstall'].includes(command)) throw new Error('未知命令；使用 --help 查看用法');
     const isSupported = (process.platform === 'darwin' && (process.arch === 'arm64' || process.arch === 'x64'))
-                     || (process.platform === 'win32' && process.arch === 'x64')
+                     || (process.platform === 'win32' && (process.arch === 'x64' || process.arch === 'arm64'))
                      || (process.platform === 'linux' && (process.arch === 'x64' || process.arch === 'arm64'));
-    if(!isSupported) throw new Error('支持 macOS (Apple Silicon/Intel)、Windows x64 与 Linux x64/arm64');
+    if(!isSupported) throw new Error('支持 macOS (Apple Silicon/Intel)、Windows x64/arm64 与 Linux x64/arm64');
     const domain = (process.platform === 'darwin' || process.platform === 'linux') && process.getuid
       ? `user/${process.getuid()}`
       : '';
     const magpie = findMagpie();
+    // Before the new root exists: renaming onto an existing directory would
+    // degrade to a per-file merge and leave the old tree behind.
+    const migration = await migrateLegacyLayout(p, { domain });
+    if (migration.moved.length) {
+      console.log(`已将旧版运行时迁移到新名称：\n  ${migration.moved.join('\n  ')}`);
+    }
+    if (migration.merged.length) {
+      console.log(`旧版目录仍在（已补齐缺失状态：${migration.merged.join(', ')}）`);
+    }
     fs.mkdirSync(p.root,{recursive:true,mode:0o700});
     if (process.platform !== 'win32') {
       try { fs.chmodSync(p.root,0o700); } catch {}
@@ -110,16 +130,15 @@ try {
         }
         uninstallDesktopIntegration(p, { exec: run });
         try { fs.rmSync(path.join(p.target, 'releases'), { recursive: true, force: true }); } catch {}
-        const localBin = path.join(source, 'bin/cursor-magpie-bridge');
+        const localBin = path.join(source, 'bin', binaryName());
         if (fs.existsSync(localBin)) {
           try { fs.unlinkSync(localBin); } catch {}
         }
-        console.log('后台已卸载，Cursor 代理已还原，运行缓存与服务单元已清理。本地证书与配置保留在 ~/.config/magpie-cursor-bridge。');
+        console.log(`后台已卸载，Cursor 代理已还原，运行缓存与服务单元已清理。本地证书与配置保留在 ${p.root}。`);
       } else {
         await ensureBinary(source);
         verifyPackage(source);
-        const isWin = process.platform === 'win32';
-        const enginePath = path.join(source, 'bin', isWin ? 'cursor-magpie-bridge.exe' : 'cursor-magpie-bridge');
+        const enginePath = path.join(source, 'bin', binaryName());
         initializeCertificate(enginePath, p);
         const release=stage(source,p,manifest.version,process.execPath);
         const configHome=process.env.XDG_CONFIG_HOME||path.join(p.home,'.config');
